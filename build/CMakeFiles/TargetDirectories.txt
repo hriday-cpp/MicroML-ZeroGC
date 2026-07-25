@@ -1,0 +1,5 @@
+C:/Users/hriday verma/OneDrive/Desktop/zero-gc-compiler/build/CMakeFiles/microml.dir
+C:/Users/hriday verma/OneDrive/Desktop/zero-gc-compiler/build/CMakeFiles/test_lexer.dir
+C:/Users/hriday verma/OneDrive/Desktop/zero-gc-compiler/build/CMakeFiles/test_allocator.dir
+C:/Users/hriday verma/OneDrive/Desktop/zero-gc-compiler/build/CMakeFiles/edit_cache.dir
+C:/Users/hriday verma/OneDrive/Desktop/zero-gc-compiler/build/CMakeFiles/rebuild_cache.dir
