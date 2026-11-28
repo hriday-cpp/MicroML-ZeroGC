@@ -120,3 +120,5 @@ Build and run:
     g++ -std=c++17 -O2 -Ithird_party -Iinclude bench/bench_microml.cpp src/lexer.cpp src/parser.cpp src/evaluator.cpp src/allocator.cpp third_party/alloc_counter.cpp -o bench_microml
     taskset -c 3 ./bench_microml "1 + 2 * 3"
     taskset -c 3 ./bench_microml "let x = 500*2 - 100"
+
+The timing and allocation-counting helpers in `third_party/` are copied from my lowlat-md-pipeline repo and are used only by the benchmark.
