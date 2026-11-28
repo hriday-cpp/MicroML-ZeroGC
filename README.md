@@ -9,22 +9,17 @@ Instead of relying on a traditional Garbage Collector (which introduces unpredic
 MicroML implements a tightly optimized pipeline featuring:
 
 - Allocation-free evaluation: expressions and let bindings are evaluated from a bump-pointer arena. 0 heap allocations per evaluation for arithmetic, and for let when the environment map is reused; with a fresh std::map environment there is one allocation per binding (the map node). Lexing and parsing allocate on the heap (10 to 13 allocations per parse).
-- Custom Recursive Descent Parser: Builds a strongly-typed Abstract Syntax Tree (AST) directly into the pre-allocated arena.
+- Custom recursive-descent parser: builds a typed AST from heap-allocated nodes; building the AST inside the arena is future work.
 - Deterministic memory reset: memory is reclaimed by resetting the arena pointer (p99 about 20 ns, p50 below the timer resolution; see Benchmark).
 
-## Performance Profile
+## Performance
 
-Benchmarked with a 10,000-operation stress test loop, the engine achieves:
-
-- AST Generation: Sub-nanosecond resolution.
-- Average Execution Time: ~355 ns / operation.
-- Arena reset: a pointer reset, p99 about 20 ns. There is no tracing GC.
+Measured numbers, with the method, are in the Benchmark section below. Evaluation from the arena performs no heap allocation; lexing and parsing do. Resetting the arena is a pointer reset (p99 about 20 ns).
 
 ## Example REPL Execution
 
 ```text
 MicroML > let x = 500*2 - 100
-  [Runtime]  Avg Execution Time (10k ops): 355 ns/op
   [Memory]   Allocated via Bump Pointer (O(1))
   [Result]   => 900
 ```
@@ -93,7 +88,7 @@ cmake --build build --target test_allocator
 
 This repository serves as a practical demonstration of:
 
-- Building an Abstract Syntax Tree (AST) without dynamic memory allocation overhead.
+- Evaluating an AST from a bump-pointer arena with no heap allocation (lexing and parsing still allocate; see Benchmark).
 - Implementing an O(1) bump allocator to bypass standard heap fragmentation.
 - The mechanics of Lexing and Parsing in modern, performance-oriented C++17.
 
