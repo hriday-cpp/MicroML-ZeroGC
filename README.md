@@ -8,9 +8,9 @@ Instead of relying on a traditional Garbage Collector (which introduces unpredic
 
 MicroML implements a tightly optimized pipeline featuring:
 
-- Zero-Allocation Execution: Mathematical expressions and bindings (let) are evaluated without triggering kernel-level malloc or new calls on the hot path.
+- Allocation-free evaluation: expressions and let bindings are evaluated from a bump-pointer arena. 0 heap allocations per evaluation for arithmetic, and for let when the environment map is reused; with a fresh std::map environment there is one allocation per binding (the map node). Lexing and parsing allocate on the heap (10 to 13 allocations per parse).
 - Custom Recursive Descent Parser: Builds a strongly-typed Abstract Syntax Tree (AST) directly into the pre-allocated arena.
-- Deterministic Memory Reset: At the end of an execution cycle, memory is reclaimed instantly by resetting a pointer (Pause time: 0 ns).
+- Deterministic memory reset: memory is reclaimed by resetting the arena pointer (p99 about 20 ns, p50 below the timer resolution; see Benchmark).
 
 ## Performance Profile
 
@@ -18,17 +18,15 @@ Benchmarked with a 10,000-operation stress test loop, the engine achieves:
 
 - AST Generation: Sub-nanosecond resolution.
 - Average Execution Time: ~355 ns / operation.
-- GC Pause Time: 0 ns.
+- Arena reset: a pointer reset, p99 about 20 ns. There is no tracing GC.
 
 ## Example REPL Execution
 
 ```text
 MicroML > let x = 500*2 - 100
-  [Compiler] AST Generated in 0 ns
   [Runtime]  Avg Execution Time (10k ops): 355 ns/op
   [Memory]   Allocated via Bump Pointer (O(1))
   [Result]   => 900
-  [GC]       Arena pointer reset. Pause time: 0 ns
 ```
 
 ## Project structure
@@ -98,3 +96,32 @@ This repository serves as a practical demonstration of:
 - Building an Abstract Syntax Tree (AST) without dynamic memory allocation overhead.
 - Implementing an O(1) bump allocator to bypass standard heap fragmentation.
 - The mechanics of Lexing and Parsing in modern, performance-oriented C++17.
+
+## Benchmark
+
+`bench/bench_microml.cpp` times each stage with rdtsc (timer overhead subtracted) and counts heap allocations with a replaced `operator new`. -O2, one pinned core, WSL2 on a laptop CPU, 1,000,000 evaluations per measurement. Medians of 5 runs for the first expression and of 3 runs for the second.
+
+`1 + 2 * 3` (6 tokens):
+
+| stage | p50 | p99 | p99.9 | heap allocations per op |
+|---|---|---|---|---|
+| lex + parse | 234 ns | 534 ns | 1153 ns | 10 |
+| evaluate + arena reset | 72 ns | 165 ns | 266 ns | 0 |
+| arena reset alone | 3 ns | 22 ns | 30 ns | 0 |
+
+`let x = 500*2 - 100` (9 tokens):
+
+| stage | p50 | p99 | p99.9 | heap allocations per op |
+|---|---|---|---|---|
+| lex + parse | 364 ns | 618 ns | 1114 ns | 13 |
+| evaluate + arena reset (environment reused) | 101 ns | 245 ns | 407 ns | 0 |
+| evaluate + arena reset (fresh environment) | 112 ns | 225 ns | 471 ns | 1 |
+| arena reset alone | 0 ns | 17 ns | 22 ns | 0 |
+
+A p50 of 0 ns means the reset is below what the timer can resolve; read it as "a few ns at most". The one allocation with a fresh environment is the `std::map` node, not the arena. Lexing and parsing build AST nodes and a token vector on the heap, so the pipeline is not allocation-free end to end; only evaluation is. Earlier versions of this README quoted 0 ns pause times, which came from a coarse clock.
+
+Build and run:
+
+    g++ -std=c++17 -O2 -Ithird_party -Iinclude bench/bench_microml.cpp src/lexer.cpp src/parser.cpp src/evaluator.cpp src/allocator.cpp third_party/alloc_counter.cpp -o bench_microml
+    taskset -c 3 ./bench_microml "1 + 2 * 3"
+    taskset -c 3 ./bench_microml "let x = 500*2 - 100"
